@@ -34,6 +34,12 @@ internal static class DesktopReview
             Check(slider.Minimum == 0 && slider.Maximum == 100 && slider.Value == 100 && input.Text == "100%",
                 "First launch shows a 0–100% opacity control defaulting to fully opaque");
             Capture(main, directory, "00-first-launch");
+            var blueMarble = (RadioButton)FindButton(main, "FullMaskBlueMarble");
+            var official = (RadioButton)FindButton(main, "FullMaskOfficial");
+            Check(blueMarble.IsChecked == true && official.IsChecked == false, "First launch selects Blue Marble");
+            Click(main, "FullMaskOfficial");
+            await Until(() => main.State.MaskSource == MaskSource.Official && official.IsChecked == true);
+            Check(main.State.MaskOpacity == 100 && blueMarble.IsChecked == false, "Official mask can be selected at 100% opacity");
             slider.Value = 37;
             await Until(() => main.State.MaskOpacity == 37 && input.Text == "37%");
             foreach (var (entry, value) in new[] { ("0", 0), ("73%", 73), ("100％", 100) })
@@ -45,6 +51,7 @@ internal static class DesktopReview
             input.Text = "101%";
             Check(!field.Commit() && input.Text == "100%" && slider.Value == 100,
                 "Percentage input and slider share one value and reject out-of-range input");
+            Check(main.State.MaskSource == MaskSource.Official, "Editing opacity preserves the selected mask source");
             Check(FindButton(main, "FullMissing").Classes.Contains("selected") && FindButton(main, "CompactMissing").Classes.Contains("selected"), "Both missing-detection buttons use the blue action style");
             await main.Engine.SetParametersAsync(1, 12, false, true);
             Check(main.Engine.Snapshot.Step == 12 && main.Engine.Snapshot.Extreme, "CPU, step and speed reach the original engine");
@@ -63,6 +70,8 @@ internal static class DesktopReview
             Capture(main, directory, "01-full");
             main.SetCompact(true, false); await Task.Delay(150);
             Check(!main.GuideEntryVisible, "Feature introduction is absent in compact mode");
+            Check(main.State.MaskSource == MaskSource.Official && main.State.MaskOpacity == 100 && !official.IsEffectivelyVisible,
+                "Compact mode inherits the source and opacity selected in full mode");
             Capture(main, directory, "02-compact");
             var boxes = new List<object>();
             foreach (var percent in new[] { 0, 9, 62, 100 })

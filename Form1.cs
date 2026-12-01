@@ -2,7 +2,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Imaging;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.IO;
@@ -949,26 +948,11 @@ public partial class Form1 : Form
             return points;
         }
 
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        CopyScreenRegion(bitmap, rect.Location);
-
-        var bitmapRect = new Rectangle(0, 0, width, height);
-        var data = bitmap.LockBits(bitmapRect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        byte[] buffer;
-        try
-        {
-            int bytes = Math.Abs(data.Stride) * height;
-            buffer = new byte[bytes];
-            Marshal.Copy(data.Scan0, buffer, 0, bytes);
-        }
-        finally
-        {
-            bitmap.UnlockBits(data);
-        }
+        var buffer = CaptureScreenPixels(rect, out int stride);
 
         BgrColor ReadBufferPixel(int x, int y)
         {
-            int offset = (y * data.Stride) + (x * 4);
+            int offset = (y * stride) + (x * 4);
             byte b = buffer[offset];
             byte g = buffer[offset + 1];
             byte r = buffer[offset + 2];
@@ -2093,24 +2077,7 @@ public partial class Form1 : Form
         _state.StartScan(total);
         long lastProgressTicks = Environment.TickCount64;
 
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        CopyScreenRegion(bitmap, rect.Location);
-
-        var bitmapRect = new Rectangle(0, 0, width, height);
-        var data = bitmap.LockBits(bitmapRect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        byte[] buffer;
-        try
-        {
-            int bytes = Math.Abs(data.Stride) * height;
-            buffer = new byte[bytes];
-            Marshal.Copy(data.Scan0, buffer, 0, bytes);
-        }
-        finally
-        {
-            bitmap.UnlockBits(data);
-        }
-
-        int stride = data.Stride;
+        var buffer = CaptureScreenPixels(rect, out int stride);
         int islandTol = _options.IslandColorTol;
         BgrColor ReadBufferPixel(int x, int y)
         {
@@ -2219,10 +2186,26 @@ public partial class Form1 : Form
     {
         int islandCount = 0;
         string diagnostics = "";
+        bool official = _settings.MaskSource == MaskSource.Official;
         bool opaque = _matcher.Opacity == 100;
-        var groups = !opaque
-            ? ScanMatchingPointsForAllColors(rect, allowedColors, token, polygon, overlayOnly: true)
-            : FindIslandGroups(rect, allowedColors, token, polygon, out islandCount, out diagnostics);
+        Dictionary<BgrColor, List<Point>> groups;
+        if (official)
+        {
+            _state.StartScan(rect.Height);
+            var pixels = CaptureScreenPixels(rect, out int stride);
+            var selection = polygon != null && polygon.Count >= 3 ? new OrthogonalPolygon(polygon) : null;
+            groups = OfficialMaskDetector.Detect(pixels, stride, rect, _matcher, _options.IslandColorTol,
+                allowedColors, selection, token);
+            _state.SetScanProgress(rect.Height, rect.Height);
+        }
+        else if (opaque)
+        {
+            groups = FindIslandGroups(rect, allowedColors, token, polygon, out islandCount, out diagnostics);
+        }
+        else
+        {
+            groups = ScanMatchingPointsForAllColors(rect, allowedColors, token, polygon, overlayOnly: true);
+        }
         token.ThrowIfCancellationRequested();
         int totalMissed = groups.Values.Sum(points => points.Count);
         if (totalMissed == 0)
@@ -2231,7 +2214,9 @@ public partial class Form1 : Form
             BeginInvoke((Action)(() => IslandConfirmDialog.Show(this, message, "遗漏检测", false)));
             return;
         }
-        var summary = !opaque ? $"检测到 {totalMissed} 个半透明采样点。" : $"检测到 {islandCount} 处孤岛（{totalMissed} 个像素点）。";
+        var summary = official ? $"检测到 {totalMissed} 个待补方格。"
+            : opaque ? $"检测到 {islandCount} 处孤岛（{totalMissed} 个像素点）。"
+            : $"检测到 {totalMissed} 个半透明采样点。";
         var orderedMissed = new List<Point>();
         foreach (var kv in groups)
         {
@@ -2277,7 +2262,7 @@ public partial class Form1 : Form
     /// </summary>
     private void BeginIslandDetection()
     {
-        Logger.Debug($"[ui] BeginMissingDetection opacity={_matcher.Opacity}%");
+        Logger.Debug($"[ui] BeginMissingDetection source={_settings.MaskSource} opacity={_matcher.Opacity}%");
         if (!btnRunIslandDetect.Enabled)
         {
             Logger.Debug("[island] button disabled, skipping");
@@ -2409,22 +2394,7 @@ public partial class Form1 : Form
         int done = 0;
         long lastProgressTicks = Environment.TickCount64;
         
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        CopyScreenRegion(bitmap, rect.Location);
-
-        var bitmapRect = new Rectangle(0, 0, width, height);
-        var data = bitmap.LockBits(bitmapRect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
-        byte[] buffer;
-        try
-        {
-            int bytes = Math.Abs(data.Stride) * height;
-            buffer = new byte[bytes];
-            Marshal.Copy(data.Scan0, buffer, 0, bytes);
-        }
-        finally
-        {
-            bitmap.UnlockBits(data);
-        }
+        var buffer = CaptureScreenPixels(rect, out int stride);
 
         Parallel.For(0, countY, new ParallelOptions { MaxDegreeOfParallelism = _options.ScanWorkers, CancellationToken = token }, (row) =>
         {
@@ -2437,7 +2407,7 @@ public partial class Form1 : Form
                 if (token.IsCancellationRequested) return;
                 if (poly != null && !poly.Contains(rect.Left + x, rect.Top + y)) continue;
 
-                int offset = (y * data.Stride) + (x * 4);
+                int offset = (y * stride) + (x * 4);
                 byte b = buffer[offset];
                 byte g = buffer[offset + 1];
                 byte r = buffer[offset + 2];

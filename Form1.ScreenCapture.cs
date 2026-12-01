@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace WplaceColorWatch
@@ -117,6 +119,21 @@ public partial class Form1
         using var capture = BeginScreenCapture();
         using var graphics = Graphics.FromImage(bitmap);
         graphics.CopyFromScreen(origin, Point.Empty, bitmap.Size, CopyPixelOperation.SourceCopy);
+    }
+
+    private byte[] CaptureScreenPixels(Rectangle rect, out int stride)
+    {
+        using var bitmap = new Bitmap(Math.Max(1, rect.Width), Math.Max(1, rect.Height), PixelFormat.Format32bppArgb);
+        CopyScreenRegion(bitmap, rect.Location);
+        var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.ReadOnly, bitmap.PixelFormat);
+        try
+        {
+            stride = data.Stride;
+            var pixels = new byte[stride * bitmap.Height];
+            Marshal.Copy(data.Scan0, pixels, 0, pixels.Length);
+            return pixels;
+        }
+        finally { bitmap.UnlockBits(data); }
     }
 
     private sealed class OverlayCaptureScope : IDisposable

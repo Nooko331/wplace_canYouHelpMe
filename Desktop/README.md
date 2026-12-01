@@ -1,21 +1,21 @@
 # Avalonia 桌面版
 
-这是接入原有填涂功能的正式界面工程，版本为 **1.7.5**。可配合 Blue Marble 或 WPlace 官方蒙版使用。早期外观样板继续保留在 `prototypes/AvaloniaToolbar`。
+这是接入原有填涂功能的正式界面工程，版本为 **1.7.6**。可配合 Blue Marble 或 WPlace 官方蒙版使用。早期外观样板继续保留在 `prototypes/AvaloniaToolbar`。
 
 ## 启动与打包
 
-已打包的 Windows x64 版本位于：
+Windows x64 版本的本地打包路径如下。
 
 ```text
-publish/avalonia-v1.7.5/wplace_canYouHelpMe_Avalonia_v1.7.5.exe
+publish/avalonia-v1.7.6/wplace_canYouHelpMe_Avalonia_v1.7.6.exe
 ```
 
-这是自包含程序，使用者无需安装 .NET。正常双击会启用原有取色、范围选择、扫描和填涂功能。每次启动默认进入完整模式；本版首次启动会显示更新说明。在完整布局中拖动滑杆或直接输入与网页一致的蒙版不透明度。
+这是自包含程序，使用者无需安装 .NET。双击可启用取色、范围选择、扫描和填涂。每次启动默认进入完整模式，本版首次启动会显示更新说明。使用 WPlace 自带蒙版时，在完整布局中选择“官方蒙版”，再将不透明度设为与网页相同的数值。来源与不透明度独立保存。
 
-开发需要 .NET 10 SDK；当前工作区也提供了忽略提交的 `artifacts/dotnet10/dotnet.exe`：
+开发需要 .NET 10 SDK。在项目根目录运行以下命令。
 
 ```powershell
-.\artifacts\dotnet10\dotnet.exe run --project .\Desktop\Wplace.Desktop.csproj
+dotnet run --project .\Desktop\Wplace.Desktop.csproj
 .\Desktop\Publish.ps1
 ```
 
@@ -23,7 +23,7 @@ publish/avalonia-v1.7.5/wplace_canYouHelpMe_Avalonia_v1.7.5.exe
 
 ## 界面
 
-- **完整模式**：双颜色及原始 RGB、范围、点阵显示、蒙版不透明度、颜色规则、CPU 数量与自动选择、步长、速度、任务计数、百分比和预计剩余时间。
+- **完整模式**提供双颜色及原始 RGB、范围、点阵显示、蒙版来源和不透明度、颜色规则、CPU 数量与自动选择、步长、速度、任务计数、百分比和预计剩余时间。
 - **精简模式**：一行常用图标、两种颜色、步长、固定宽度的百分比和时间。鼠标悬停或 Tab 聚焦显示说明。没有 CPU、停止、更新说明、GitHub 或功能介绍按钮；运行时仍用 Esc 停止。
 - **颜色管理**：沿用 63 色以及想填/排除规则；支持 A 键连续采样，也可直接点击色板。相同颜色只能属于一组。清空想填后默认全部颜色，再减去排除。
 - **更新说明**按版本离线收录。当前版本默认展开，历史条目可以单独展开、收起。每版首次启动显示一次，也可从完整布局手动打开。正文滚动时，底部“知道了”按钮保持可见。
@@ -37,13 +37,13 @@ publish/avalonia-v1.7.5/wplace_canYouHelpMe_Avalonia_v1.7.5.exe
 
 屏幕取色、全局键盘钩子、矩形/正交多边形选择及透明范围覆盖层继续使用现有 Windows 实现。选择覆盖层增加了像素风操作提示，但坐标算法不变。因此这一版仍然是 **Windows 应用**，没有宣称跨平台填涂支持。
 
-扫描匹配、半透明颜色归组、颜色筛选、白色优先与白色免检、非白色每次取色后的首次涂色验证、补涂均沿用原流程。蒙版不透明度为 100% 时按原色检测孤岛，1% 至 99% 时匹配对应的蒙版显示色，0% 时没有可识别的蒙版采样点。界面关闭时先取消并等待任务退出，再释放钩子、覆盖层和消息线程。
+官方蒙版遗漏检测读取选区的屏幕像素，识别浅色边框内的中心色块，每个候选方格只生成一个补涂点。不透明度为 100% 时匹配原色，1% 至 99% 时匹配对应的蒙版显示色。Blue Marble 在 100% 时按交错网格检测孤岛，在 1% 至 99% 时查找半透明采样点。两种来源在 0% 时都没有可识别的遗漏点。补涂继续沿用现有颜色规则、白色优先与非白色取色后的首次涂色验证。界面关闭时先取消并等待任务退出，再释放钩子、覆盖层和消息线程。
 
 编辑数值时 A 不会抢走输入；功能介绍、更新说明和确认窗口期间暂停全局取色。连续选色支持保持本程序在前台、仅把鼠标移到画布后按 A。
 
 ## 设置兼容
 
-- 继续读写 EXE 同目录的 `user_settings.json`，保留 CPU、步长、速度等原有偏好。两种布局共享整数百分比 `MaskOpacity`，调整后立即保存。旧设置中的 Blue Marble 转为 100%，官方蒙版转为 50%。首次使用默认为 100%。
+- 继续读写 EXE 同目录的 `user_settings.json`。两种布局共享 `MaskSource` 和整数百分比 `MaskOpacity`，调整后立即保存。若旧配置仅有不透明度，保留原值，100% 默认使用 Blue Marble，其余数值默认使用官方蒙版。更早仅存蒙版类型的配置会恢复原类型并采用当时的不透明度（Blue Marble 100%，官方蒙版 50%）。首次使用默认为 Blue Marble、100%。
 - 完整／精简布局仅在本次运行中切换，不写入设置；忽略旧设置中的 `CompactLayout`，每次启动均进入完整模式。
 - 颜色规则和范围仍仅对本次运行有效，不写入设置。
 - 更新说明仍共用 `%LOCALAPPDATA%\wplace_canYouHelpMe\release_notes_state.json`，以版本区分。
@@ -55,15 +55,16 @@ publish/avalonia-v1.7.5/wplace_canYouHelpMe_Avalonia_v1.7.5.exe
 只检查界面、不启用桌面读取、快捷键或填涂：
 
 ```powershell
-& '.\publish\avalonia-v1.7.5\wplace_canYouHelpMe_Avalonia_v1.7.5.exe' --preview-ui
-& '.\publish\avalonia-v1.7.5\wplace_canYouHelpMe_Avalonia_v1.7.5.exe' --preview-release-notes
-& '.\publish\avalonia-v1.7.5\wplace_canYouHelpMe_Avalonia_v1.7.5.exe' --capture "$PWD\artifacts\avalonia-review"
+& '.\publish\avalonia-v1.7.6\wplace_canYouHelpMe_Avalonia_v1.7.6.exe' --preview-ui
+& '.\publish\avalonia-v1.7.6\wplace_canYouHelpMe_Avalonia_v1.7.6.exe' --preview-release-notes
+& '.\publish\avalonia-v1.7.6\wplace_canYouHelpMe_Avalonia_v1.7.6.exe' --capture "$PWD\artifacts\avalonia-review"
 ```
 
 `--capture`/`--smoke-test` 使用真实 Avalonia 控件渲染所有页面，并输出 `checks.json`、`layout.json` 和 PNG；失败写 `failure.txt` 并返回非零退出码。精简进度示例使用模拟数值，应用正常启动时只显示内核实际进度。
 
 ```powershell
-.\artifacts\dotnet10\dotnet.exe run --project tests\Desktop\Desktop.IntegrationTests.csproj -c Release
+dotnet run --project tests\Desktop\Desktop.IntegrationTests.csproj -c Release
+dotnet run --project tests\OfficialMask\OfficialMask.RegressionTests.csproj -c Release
 dotnet run --project tests\AutoFill\AutoFill.RegressionTests.csproj -c Release
 dotnet run --project tests\ColorMatching\ColorMatching.RegressionTests.csproj -c Release
 dotnet run --project tests\UpdateCheck.RegressionTests.csproj -c Release
@@ -121,3 +122,9 @@ Windows x64 发布包通过 37/37 项只读界面检查，覆盖历史版本排�
 正式 EXE 通过 37 项界面检查，覆盖滑杆与百分比输入联动、越界值处理，以及新版说明默认展开。桌面集成测试通过 31 项，包含旧设置迁移、重启恢复和自建画布上的 25% 蒙版采样。颜色匹配测试 11 项、更新检查测试 9 项全部通过。
 
 Windows x64 文件版本为 `1.7.5.0`，ZIP 仅含正式 EXE，包内外 SHA-256 均为 `41aa275c9c81489006f070c95d75e8c61b0088f096487f4fd389ff4d4389e8e6`。界面检查记录位于 `artifacts/avalonia-v175-final/checks.json`。[更新说明截图](../README/v1.7.5/05-release-notes.png)
+
+### 1.7.6 验证记录
+
+本地 Windows x64 成品通过 41 项界面检查，桌面桥接通过 40 项检查。12 项官方蒙版专项测试用合成画布核对每格的补涂位置和颜色，覆盖不同缩放、不透明度、颜色排除、相邻同色格、大片实色间的最后一个待补格，以及细线触及边框外角的情况。实际 WPlace 网页补涂尚待验证。
+
+文件版本为 `1.7.6.0`，ZIP 仅包含同一 EXE。界面检查结果在 `artifacts/official-mask-v176-ui/checks.json`。[蒙版选择界面](../README/v1.7.6/01-full.png)

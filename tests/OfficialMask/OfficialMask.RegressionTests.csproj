@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../BgrColor.cs" Link="BgrColor.cs" />
+    <Compile Include="../../PaletteColorMatcher.cs" Link="PaletteColorMatcher.cs" />
+    <Compile Include="../../OrthogonalPolygon.cs" Link="OrthogonalPolygon.cs" />
+    <Compile Include="../../OfficialMaskDetector.cs" Link="OfficialMaskDetector.cs" />
+  </ItemGroup>
+</Project>

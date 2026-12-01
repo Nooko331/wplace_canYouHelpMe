@@ -182,7 +182,8 @@ public sealed partial class MainWindow : Window
         extreme.Add(AddCompactButton(row, "bolt", "极致速度", () => SetSpeed(true), "CompactExtreme", () => "缩短填涂间隔；仍保留取色后首次验证。"));
         Divide(row);
         var play = AddCompactButton(row, "play", "开始自动填涂", () => Command(DesktopCommand.StartFill), "CompactStart", () => "先扫描当前范围，再按颜色填涂。\n运行时按 Esc 停止。"); play.Classes.Add("selected"); play.Width = 44;
-        AddCompactButton(row, "missing", "检测遗漏", () => Command(DesktopCommand.DetectMissing), "CompactMissing", () => "建议完成填涂后使用。发现候选点后会先询问是否补涂。").Classes.Add("selected");
+        AddCompactButton(row, "missing", "检测遗漏", () => Command(DesktopCommand.DetectMissing), "CompactMissing",
+            () => $"{(State.MaskSource == MaskSource.Official ? "官方蒙版" : "Blue Marble")} · 不透明度 {State.MaskOpacity}%\n发现候选点后会先询问是否补涂。").Classes.Add("selected");
         Divide(row);
         row.Children.Add(Ui.Hint(compactProgress, "任务进度", () => State.Status + " · " + State.Percent + "%"));
         compactTime.FontFamily = "Consolas"; compactTime.HorizontalAlignment = HorizontalAlignment.Center;
@@ -228,6 +229,7 @@ public sealed partial class MainWindow : Window
         {
             if (!initialStateApplied && snapshot.Ready) { initialStateApplied = true; SetCompact(snapshot.Compact, false); }
             foreach (var c in editable) c.IsEnabled = snapshot.Ready && !snapshot.Busy;
+            foreach (var (source, button) in maskSources) button.IsChecked = source == snapshot.MaskSource;
             if (opacityEdits == 0) maskOpacity.Value = snapshot.MaskOpacity;
             foreach (var b in balanced) b.Classes.Set("selected", !snapshot.Extreme);
             foreach (var b in extreme) b.Classes.Set("selected", snapshot.Extreme);

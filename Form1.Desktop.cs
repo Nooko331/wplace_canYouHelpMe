@@ -54,6 +54,7 @@ namespace WplaceColorWatch
                 PickMessage = _pickCount.Text, Status = status,
                 Workers = _options.ScanWorkers, Step = _options.ScanStep, ShowRange = checkShowRange.Checked,
                 Extreme = radioSpeedExtreme.Checked, Compact = _desktopCompact, MaskOpacity = _settings.MaskOpacity,
+                MaskSource = _settings.MaskSource,
                 HoverColor = snapshot.recordedBgrsRaw.Count > 0 ? WindowsEngineHost.ToHex(snapshot.recordedBgrsRaw[0]) : null,
                 ClearColor = snapshot.recordedBgrsRaw.Count > 1 ? WindowsEngineHost.ToHex(snapshot.recordedBgrsRaw[1]) : null,
                 HasRange = snapshot.recordedRange.HasValue, Range = range,
@@ -87,6 +88,16 @@ namespace WplaceColorWatch
             try { if (_desktopHost?.ReadOnly != true) _settings.Write(_desktopHost?.SettingsPath); }
             catch { _settings.MaskOpacity = previous; throw; }
             _matcher = new PaletteColorMatcher(opacity);
+        }
+
+        internal void SetDesktopMaskSource(MaskSource source)
+        {
+            if (!Enum.IsDefined(source)) throw new ArgumentOutOfRangeException(nameof(source));
+            if (DesktopBusy || _desktopHost?.PromptOpen == true || _settings.MaskSource == source) return;
+            var previous = _settings.MaskSource;
+            _settings.MaskSource = source;
+            try { if (_desktopHost?.ReadOnly != true) _settings.Write(_desktopHost?.SettingsPath); }
+            catch { _settings.MaskSource = previous; throw; }
         }
 
         internal void SetDesktopCompact(bool compact) => _desktopCompact = compact;
